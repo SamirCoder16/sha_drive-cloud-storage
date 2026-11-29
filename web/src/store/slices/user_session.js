@@ -1,0 +1,130 @@
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import api from "../../config/api.js";
+
+const initialState = {
+  user: null,
+  isAuthenticated: false,
+  loading: false,
+  error: null,
+};
+ 
+// LOGIN
+export const loginUser = createAsyncThunk(
+  "userSession/loginUser",
+  async ({ email, password }, { rejectWithValue }) => {
+    // rejectWithValue is used to return a custom error message when the async thunk fails either it will return the error message from the server or a default error message.
+    try {
+      const { data } = await api.post("/api/auth/login", { email, password });
+      return data.user;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.error || "Invalid email or password",
+      );
+    }
+  },
+);
+// REGISTER
+export const registerUser = createAsyncThunk(
+  "userSession/registerUser",
+  async ({ name, email, password }, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post("/api/auth/register", {
+        name,
+        email,
+        password,
+      });
+
+      return data.user;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.error || "Failed to register user",
+      );
+    }
+  },
+);
+
+export const logoutUser = createAsyncThunk(
+  "userSession/logoutUser",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await api.post("/api/auth/logout");
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.error || "Failed to logout user",
+      );
+    }
+  },
+);
+
+const userSessionSlice = createSlice({
+  initialState: initialState,
+  name: "userSession",
+
+  reducers: {
+    // reducers only use for synchronous actions . update purpose only not for getting data from api
+    clearError: (state) => {
+      state.error = null;
+    },
+  },
+
+  extraReducers: (builder) => {
+    // LOGIN PENDING
+    builder.addCase(loginUser.pending, (state) => {
+      state.loading = true;
+      state.error = null;
+    });
+
+    // LOGIN SUCCESS
+    builder.addCase(loginUser.fulfilled, (state, action) => {
+      state.loading = false;
+      state.user = action.payload;
+      state.isAuthenticated = true;
+    });
+
+    // LOGIN FAILED
+    builder.addCase(loginUser.rejected, (state, action) => {
+      state.loading = false;
+      state.error = action.payload || "Invalid email or password";
+    });
+
+    // REGISTER PENDING
+    builder.addCase(registerUser.pending, (state) => {
+      state.loading = true;
+      state.error = null;
+    });
+    // REGISTER SUCCESS
+    builder.addCase(registerUser.fulfilled, (state, action) => {
+      state.loading = false;
+      state.user = action.payload;
+      state.isAuthenticated = true;
+    });
+
+    // REGISTER FAILED
+    builder.addCase(registerUser.rejected, (state, action) => {
+      state.loading = false;
+      state.error = action.payload || "Failed to register user";
+    });
+
+    // LOGOUT PENDING
+    builder.addCase(logoutUser.pending, (state) => {
+      state.loading = true;
+      state.error = null;
+    });
+
+    // LOGOUT SUCCESS
+    builder.addCase(logoutUser.fulfilled, (state) => {
+      state.loading = false;
+      state.user = null;
+      state.isAuthenticated = false;
+    });
+
+    // LOGOUT FAILED
+    builder.addCase(logoutUser.rejected, (state, action) => {
+      state.loading = false;
+      state.error = action.payload || "Failed to logout user";
+    });
+  },
+});
+
+export const { clearError } = userSessionSlice.actions;
+export default userSessionSlice.reducer;

@@ -4,7 +4,7 @@ import {
   dummyFolders,
   dummyFiles,
   dummyShareLinks,
-} from "../assets";
+} from "../assets/assets.jsx";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_BASE_URL || "",
