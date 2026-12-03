@@ -50,7 +50,7 @@ const Login = ({ mode = "login" }) => {
             password: formData.password,
           }),
         ).unwrap();
-        toast.success("Welcome Back!");
+        toast.success("Your workspace is ready");
       }
       navigate("/");
     } catch (error) {
