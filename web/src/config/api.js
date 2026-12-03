@@ -13,7 +13,7 @@ const api = axios.create({
 
 // Re-export dummy items for convenience
 export { dummyUser, dummyFolders, dummyFiles, dummyShareLinks };
-
+ 
 // Sample preview links for media files
 const getSamplePreviewUrl = (file) => {
   const mime = file?.mime_type || "";

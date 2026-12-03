@@ -6,8 +6,9 @@ const initialState = {
   isAuthenticated: false,
   loading: false,
   error: null,
+  authInitialized: false, // This flag indicates whether the authentication state has been initialized
 };
- 
+
 // LOGIN
 export const loginUser = createAsyncThunk(
   "userSession/loginUser",
@@ -38,6 +39,20 @@ export const registerUser = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(
         error.response?.data?.error || "Failed to register user",
+      );
+    }
+  },
+);
+
+export const getCurrentUser = createAsyncThunk(
+  "userSession/getCurrentUser",
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await api.get("/api/auth/me");
+      return data.user;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.error || "Failed to get current user",
       );
     }
   },
@@ -122,6 +137,29 @@ const userSessionSlice = createSlice({
     builder.addCase(logoutUser.rejected, (state, action) => {
       state.loading = false;
       state.error = action.payload || "Failed to logout user";
+    });
+
+    // GET CURRENT USER PENDING
+    builder.addCase(getCurrentUser.pending, (state) => {
+      state.loading = true;
+      state.error = null;
+    });
+
+    // GET CURRENT USER SUCCESS
+    builder.addCase(getCurrentUser.fulfilled, (state, action) => {
+      state.loading = false;
+      state.user = action.payload;
+      state.isAuthenticated = true;
+      state.authInitialized = true;
+    });
+
+    // GET CURRENT USER FAILED
+    builder.addCase(getCurrentUser.rejected, (state, action) => {
+      state.loading = false;
+      state.user = null;
+      state.isAuthenticated = false;
+      state.authInitialized = true;
+      state.error = action.payload || "Failed to get current user";
     });
   },
 });
