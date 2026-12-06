@@ -24,11 +24,11 @@ const initialState = {
 
 export const fetchDriveContent = createAsyncThunk(
   "drive/fetchDriveContent",
-  async (
-    { folderId = null, search = "", sort = "name_asc" },
-    { getState, rejectWithValue },
-  ) => {
+  async (arg = null, { getState, rejectWithValue }) => {
     try {
+      const options =
+        typeof arg === "object" && arg !== null ? arg : { folderId: arg };
+      const { folderId = null, search = "", sort = "name_asc" } = options;
       const { isAuthenticated } = getState().userSession;
       if (!isAuthenticated) {
         return rejectWithValue("User is not authenticated");

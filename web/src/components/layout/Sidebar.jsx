@@ -12,9 +12,10 @@ import { Link, useLocation } from "react-router-dom";
 import { Dropdown, DropdownItem } from "../ui/Dropdown";
 import { ProgressBar } from "../ui/ProgressBar";
 import { formatBytes } from "../../assets/assets";
+import { useDrive } from "../../hooks/useDrive";
 
 const Sidebar = ({ onCreateFolderClick, isMobileopen, setIsMobileOpen }) => {
-  const isUploading = false; // Replace with your actual uploading state logic
+  const { isUploading, uploadfiles } = useDrive();
 
   const { user } = useSelector((state) => state.userSession);
   const { currentFolderId } = useSelector((state) => state.driveSlice);
@@ -29,6 +30,13 @@ const Sidebar = ({ onCreateFolderClick, isMobileopen, setIsMobileOpen }) => {
     100,
     Math.round((storage_used / storage_limit) * 100),
   );
+
+  const handleFileSelect = (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      uploadfiles(e.target.files, currentFolderId);
+      fileInputRef.current.value = null;
+    }
+  };
 
   const navItems = [
     { label: "My Drive", path: "/", icon: HardDriveIcon },
@@ -69,7 +77,13 @@ const Sidebar = ({ onCreateFolderClick, isMobileopen, setIsMobileOpen }) => {
         </div>
         {/* upload cta */}
         <div className="p-4">
-          <input type="file" ref={fileInputRef} multiple className="hidden" />
+          <input
+            type="file"
+            ref={fileInputRef}
+            multiple
+            className="hidden"
+            onChange={handleFileSelect}
+          />
           <Dropdown
             trigger={
               <button
