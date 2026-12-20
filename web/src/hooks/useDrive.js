@@ -83,7 +83,7 @@ export function useDrive() {
 
   // Create folder
   const createFolder = async (name, parent_id = currentFolderId) => {
-    runAction(
+    runAction(() =>
       api.post(
         "/api/folders",
         {
@@ -114,14 +114,14 @@ export function useDrive() {
   };
 
   // move file
-  const moveItem = async ({ item, targetFolderId }) => {
-    const isFolder = isFolderItem(item);
+  const moveItem = async (items, targetFolderId) => {
+    const isFolder = isFolderItem(items);
     const endpoints = isFolder ? "folders" : "files";
     const payload = isFolder
       ? { target_parent: targetFolderId }
       : { target_folder: targetFolderId };
 
-    const id = item.id || item;
+    const id = items.id || items;
     return runAction(
       api.patch(`/api/${endpoints}/${id}/move`, payload),
       `${isFolder ? "Folder" : "File"} moved!`,

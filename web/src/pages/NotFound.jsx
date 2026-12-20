@@ -55,7 +55,7 @@ const NotFound = () => {
           </div>
         </div>
 
-        <div className="relative flex min-h-64 items-center justify-center overflow-hidden bg-gradient-to-br from-orange-50 via-amber-50 to-slate-100 px-8 py-10 sm:min-h-96 sm:px-10">
+        <div className="relative flex min-h-64 items-center justify-center overflow-hidden bg-linear-to-br from-orange-50 via-amber-50 to-slate-100 px-8 py-10 sm:min-h-96 sm:px-10">
           <div
             aria-hidden="true"
             className="absolute left-1/2 top-1/2 size-56 -translate-x-1/2 -translate-y-1/2 rounded-full border border-orange-200/60 sm:size-72"

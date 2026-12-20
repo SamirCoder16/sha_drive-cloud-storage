@@ -9,7 +9,11 @@ import {
   setCurrentFolderId,
 } from "../store/slices/drive_slice";
 import { useDrive } from "../hooks/useDrive";
-import { IdCard } from "lucide-react";
+import Filepreview from "../components/files/Filepreview";
+import Sharemodal from "../components/files/Sharemodal";
+import RenameModal from "../components/files/RenameModal";
+import Movemodal from "../components/files/Movemodal";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 
 const Drive = () => {
   const navigate = useNavigate();
@@ -25,10 +29,19 @@ const Drive = () => {
   const [deleteItem, setdeleteItem] = useState(null);
 
   useEffect(() => {
+    // this useEffect run when component mounts or when dependencies change
     const id = folderId || null;
     dispatch(setCurrentFolderId(id));
     dispatch(fetchDriveContent(id));
   }, [folderId, fetchDriveContent, setCurrentFolderId]);
+
+  const handleDeleteItem = async () => {
+    if (!deleteItem) return;
+
+    await removeDriveItem(deleteItem);
+    setdeleteItem(null);
+    // toast.success(`"${deleteItem.name}" deleted successfully`);
+  };
 
   return (
     <div className="space-y-4">
@@ -41,7 +54,49 @@ const Drive = () => {
         onShareItem={setshareItem}
         onRenameItem={setrenameItem}
         onMoveItem={setmoveItem}
+        onDeleteItem={setdeleteItem}
       />
+
+      {/* Modals */}
+      {/* preview file & folders */}
+      {previewFile && (
+        <Filepreview file={previewFile} onClose={() => setpreviewFile(null)} />
+      )}
+      {/* share item */}
+      {shareItem && (
+        <Sharemodal
+          item={shareItem}
+          isOpen={!!shareItem}
+          onClose={() => setshareItem(null)}
+        />
+      )}
+      {/* rename item TODO: have to fixed the error which I get coz of redux immutability */}
+      {renameItem && (
+        <RenameModal
+          item={renameItem}
+          isOpen={!!renameItem}
+          onClose={() => setrenameItem(null)}
+        />
+      )}
+      {/* move item TODO: have to fixed the error which I get coz of redux immutability */}
+      {moveItem && (
+        <Movemodal
+          items={moveItem}
+          isOpen={!!moveItem}
+          onClose={() => setmoveItem(null)}
+        />
+      )}
+      {/* delete item TODO: have to fixed the error which I get coz of redux immutability */}
+      {deleteItem && (
+        <ConfirmDialog
+          isOpen={!!deleteItem}
+          onClose={() => setdeleteItem(null)}
+          onConfirm={handleDeleteItem}
+          title={`Move "${deleteItem.name}" to Trash`}
+          message="You can restore this item from Trash at any time"
+          confirmText="Move to Trash"
+        />
+      )}
     </div>
   );
 };
