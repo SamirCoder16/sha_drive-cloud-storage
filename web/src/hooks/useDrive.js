@@ -83,17 +83,17 @@ export function useDrive() {
 
   // Create folder
   const createFolder = async (name, parent_id = currentFolderId) => {
-    runAction(() =>
-      api.post(
-        "/api/folders",
-        {
+    return await runAction(
+      () =>
+        api.post("/api/folders", {
           name,
           parent_id,
-        },
-        "Folder created!",
-        "error creating folder",
-        () => dispatch(fetchDriveContent(parent_id)),
-      ),
+        }),
+      "Your workspace is ready!",
+      "error creating folder",
+      async () => {
+        await dispatch(fetchDriveContent(parent_id)).unwrap();
+      },
     );
   };
 

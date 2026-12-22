@@ -38,7 +38,7 @@ let currentFolders = dummyFolders.map((f) => ({
 let currentFiles = dummyFiles.map((f) => ({ ...f }));
 let currentShares = dummyShareLinks.map((s) => ({ ...s }));
 
-const getUser = () => currentUser;
+const getUser = () => (currentUser ? { ...currentUser } : null);
 const saveUser = (user) => {
   currentUser = user ? { ...user } : null;
 };
