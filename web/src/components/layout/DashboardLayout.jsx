@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import ErrorBoundary from "../common/ErrorBoundary";
+import CreateFolderModel from "../folders/CreateFolderModel";
 
 const DashboardLayout = () => {
   const location = useLocation();
@@ -29,6 +30,11 @@ const DashboardLayout = () => {
           </ErrorBoundary>
         </main>
       </div>
+      {/* Create Folder Modal */}
+      <CreateFolderModel
+        onClose={() => setIsCreateFolderOpen(false)}
+        isOpen={isCreateFolderOpen}
+      />
     </div>
   );
 };
