@@ -4,6 +4,7 @@ import morgan from "morgan";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import globalErrorHandler from "./middlewares/global.error.handler.js";
+import authRoute from "./routes/auth.route.js";
 
 const app = express();
 
@@ -23,6 +24,14 @@ app.use(morgan("dev"));
 app.get("/", (req, res) => {
   res.send("Hello World!");
 });
+app.get("/health", (req, res) => {
+  setTimeout(() => {
+    res.json({ message: "No issues found. Server is healthy!" });
+  }, 3000);
+});
+
+// buisness routes
+app.use("/api/v1/auth", authRoute);
 
 // global error handler
 app.use(globalErrorHandler);
