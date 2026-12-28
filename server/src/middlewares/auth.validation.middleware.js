@@ -1,4 +1,4 @@
-// authentication guard deaing token directly from cookie
+// authentication guard dealing with JWT token directly from cookie
 import { verifyToken } from "../utils/manage.token.js";
 
 export const authGuard = (req, res, next) => {
@@ -14,6 +14,15 @@ export const authGuard = (req, res, next) => {
 
   try {
     const decode = verifyToken(token);
+
+    if (!decode) {
+      return res.status(401).json({
+        success: false,
+        message: "unauthorized",
+        data: null,
+      });
+    }
+
     req.user = decode;
 
     return next();
