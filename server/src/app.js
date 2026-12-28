@@ -5,6 +5,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import globalErrorHandler from "./middlewares/global.error.handler.js";
 import authRoute from "./routes/auth.route.js";
+import folderRoute from "./routes/folder.route.js";
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.get("/health", (req, res) => {
 
 // buisness routes
 app.use("/api/v1/auth", authRoute);
+app.use("/api/v1/folder", folderRoute);
 
 // global error handler
 app.use(globalErrorHandler);

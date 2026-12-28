@@ -1,6 +1,7 @@
+import "dotenv/config";
 import jwt from "jsonwebtoken";
 
-// create token
+// create JWT token
 export const createToken = (payload) => {
   return jwt.sign(payload, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRE ?? "7d",
