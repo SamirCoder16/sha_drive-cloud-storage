@@ -1,7 +1,6 @@
 import sql from "../configs/db.connection.js";
 import crypto from "node:crypto";
 import { getSignedFileUrl } from "../utils/s3Helper.js";
-import { permission } from "node:process";
 
 // create share link
 export const createShareLink = async (req, res) => {

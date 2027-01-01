@@ -1,6 +1,6 @@
 import express from "express";
 import { accessShareLink, createShareLink, deleteShareLink, getUserShareLinks } from "../controllers/share.controller.js";
-import { authGuard } from "../middlewares/auth.validation.middleware";
+import { authGuard } from "../middlewares/auth.validation.middleware.js";
 
 const shareLinksRoute = express.Router();
 
