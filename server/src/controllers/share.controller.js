@@ -47,9 +47,9 @@ export const createShareLink = async (req, res) => {
     const [existing] = await sql.query(
       `
         SELECT * FROM share_links
-        WHERE resource_id = $1 AND owner_id = $2
+        WHERE resource_type = $1 AND resource_id = $2 AND owner_id = $3
       `,
-      [resourceId, userId],
+      [resourceType, resourceId, userId],
     );
 
     if (

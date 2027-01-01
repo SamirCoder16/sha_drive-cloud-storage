@@ -153,7 +153,7 @@ export const getFiles = async (req, res) => {
       limit = 20,
     } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1); // Ensure page is at least 1
-    const limitNum = Math.max(1, parseInt(limit, 10) || 20); // Ensure limit is at least 1
+    const limitNum = Math.min(20, Math.max(1, parseInt(limit, 10) || 20)); // Ensure limit is at least 1
 
     // offset based pagination
     const offset = (pageNum - 1) * limitNum;
