@@ -2,7 +2,6 @@
 
 ShaDrive is a cloud-drive application for organizing files and folders, previewing common media types, and managing shared links and deleted items. The repository contains a React/Vite web client and a separate Express API backed by Neon Postgres and S3-compatible object storage.
 
-> **Current integration status:** The web client currently uses a built-in, in-memory mock API with sample data. It does not send its `/api/...` requests to the Express server. The server is a separate backend implementation; connecting the two requires aligning their API paths and response contracts.
 
 ## Contents
 
