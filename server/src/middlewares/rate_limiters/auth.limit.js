@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -11,7 +11,7 @@ export const loginLimiter = rateLimit({
       typeof req.body?.email === "string"
         ? req.body.email.trim().toLowerCase()
         : "unknown";
-    return `${req.ip}:${email}`;
+    return `${ipKeyGenerator(req.ip)}:${email}`;
   },
   message: {
     success: false,
