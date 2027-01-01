@@ -8,6 +8,7 @@ import authRoute from "./routes/auth.route.js";
 import folderRoute from "./routes/folder.route.js";
 import fileRouter from "./routes/file.route.js";
 import trashRoute from "./routes/trash.route.js";
+import shareLinksRoute from "./routes/share.links.route.js";
 
 const app = express();
 
@@ -36,10 +37,11 @@ app.get("/health", (req, res) => {
 });
 
 // business routes
-app.use("/api/v1/auth", authRoute);
-app.use("/api/v1/folder", folderRoute);
-app.use("/api/v1/file", fileRouter);
-app.use("/api/v1/trash", trashRoute);
+app.use("/api/auth", authRoute);
+app.use("/api/folder", folderRoute);
+app.use("/api/file", fileRouter);
+app.use("/api/trash", trashRoute);
+app.use("/api/shares", shareLinksRoute);
 
 // global error handler
 app.use(globalErrorHandler);
