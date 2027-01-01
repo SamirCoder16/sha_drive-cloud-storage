@@ -1,5 +1,8 @@
 import sql from "../configs/db.connection.js";
-import { deleteMultipleFromStorage } from "../utils/s3Helper.js";
+import {
+  deleteFromStorage,
+  deleteMultipleFromStorage,
+} from "../utils/s3Helper.js";
 
 export const getFolderHirerchy = async (folderId, ownerId) => {
   const decendents = await sql.query(`
@@ -100,11 +103,72 @@ export const permanentlyDeleteFolderHirerchy = async (folderId, ownerId) => {
       `)
       : Promise.resolve(), // Delete files from database if there are any file IDs to delete
     sql.query(`
-        DELET FROM folders WHERE id = ANY(${allFolderIds}::uuid[])
+        DELETE FROM folders WHERE id = ANY(${allFolderIds}::uuid[])
       `),
   ]);
 
   if (totalFreedSize > 0) {
     await adjustUserStorage(ownerId, -totalFreedSize);
+  }
+};
+
+// Permanent delete a single file
+export const permanentDeleteFileRecord = async (file, ownerId) => {
+  await Promise.all([
+    deleteFromStorage(file.id),
+    cleanupShareLinks([file.id], []),
+    sql.query(
+      `
+        DELETE FROM files WHERE id = $1
+      `,
+      [file.id],
+    ),
+    await adjustUserStorage(ownerId, -Number(file.size)),
+  ]);
+};
+
+// Permanently empty user's trash
+export const emptyTrashHierarchy = async (ownerId) => {
+  const [trashedFiles, trashedFolders] = await Promise.all([
+    sql.query(
+      `
+        SELECT id, s3_key FROM files WHERE owner_id = $1 AND is_trashed = $2
+      `,
+      [ownerId, true],
+    ),
+    sql.query(
+      `
+        SELECT id FROM folders WHERE owner_id = $1 AND is_trashed = $2
+      `,
+      [ownerId, true],
+    ),
+  ]);
+
+  const s3Keys = trashedFiles.map((f) => f.s3_key);
+  const totalFreedBytes = trashedFiles.reduce(
+    (acc, file) => acc + Number(file.size),
+    0,
+  );
+  const trashedFileIds = trashedFiles.map((f) => f.id);
+  const trashedFolderIds = trashedFolders.map((f) => f.id);
+
+  await Promise.all([
+    s3Keys.length > 0 ? deleteMultipleFromStorage(s3Keys) : Promise.resolve(),
+    cleanupShareLinks(trashedFileIds, trashedFolderIds),
+    sql.query(
+      `
+        DELETE FROM files WHERE owner_id = $1 AND is_trashed = $2
+      `,
+      [ownerId, true],
+    ),
+    sql.query(
+      `
+        DELETE FROM folders WHERE owner_id = $1 AND is_trashed = $2
+      `,
+      [ownerId, true],
+    ),
+  ]);
+  if (totalFreedBytes > 0) {
+    await adjustUserStorage(ownerId, -totalFreedBytes);
   }
 };
