@@ -73,11 +73,13 @@ const Trash = () => {
     try {
       const { data } = await api.get("/api/trash");
       setTrash({
-        files: data?.files || [],
-        folders: data?.folders || [],
+        files: data?.data?.files || [],
+        folders: data?.data?.folders || [],
       });
     } catch (error) {
-      toast.error(error.response?.data?.error || "Failed to fetch trash items");
+      toast.error(
+        error.response?.data?.message || "Failed to fetch trash items",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -100,7 +102,7 @@ const Trash = () => {
       // refresh the user session to update the storage usage
       dispatch(getCurrentUser());
     } catch (error) {
-      toast.error(error.response?.data?.error || "Failed to empty trash");
+      toast.error(error.response?.data?.message || "Failed to empty trash");
     } finally {
       setIsEmptying(false);
       setShowEmptyConfirm(false);

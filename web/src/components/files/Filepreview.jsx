@@ -21,7 +21,7 @@ const Filepreview = ({ file, onClose }) => {
       .get(`/api/files/${file.id}/preview`)
       .then(({ data }) => {
         if (isMounted) {
-          setPreviewUrl(data.url);
+          setPreviewUrl(data.data.preview_url);
         }
       })
       .catch(() => {

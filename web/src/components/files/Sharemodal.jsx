@@ -17,13 +17,14 @@ const Sharemodal = ({ item, isOpen, onClose }) => {
 
     setIsLoading(true);
     try {
-      const data = await api.post(`/api/shares`, {
-        resource_type: item.item_type === "folder" ? "folder" : "file",
+      const response = await api.post(`/api/shares`, {
+        resource_type:
+          (item.type || item.item_type) === "folder" ? "folder" : "file",
         resource_id: item.id,
         permission: "download",
       });
 
-      const link = data.data.share_link;
+      const link = response.data.data.shareLink;
       if (link.token) {
         const fullUrl = `${window.location.origin}/s/${link.token}`;
         setGeneratedLink(fullUrl);
@@ -82,7 +83,7 @@ const Sharemodal = ({ item, isOpen, onClose }) => {
             </p>
             <p className="text-[11px] text-slate-500">
               can view & download this{" "}
-              {item?.item_type === "folder" ? "folder" : "file"}
+              {(item?.type || item?.item_type) === "folder" ? "folder" : "file"}
             </p>
           </div>
         </div>

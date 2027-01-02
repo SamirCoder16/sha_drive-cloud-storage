@@ -8,10 +8,6 @@ export const registerUserValidation = [
     .withMessage("Name is required")
     .isLength({ min: 2, max: 50 })
     .withMessage("Name must be between 2 and 50 characters")
-    .matches(/^[a-zA-Z\s'-]+$/)
-    .withMessage(
-      "Name can only contain letters, spaces, hyphens, and apostrophes",
-    )
     .escape(), // Prevents XSS by escaping HTML characters
   // Email validation & sanitization
   body("email")
@@ -57,15 +53,5 @@ export const loginUserValidation = [
     .notEmpty()
     .withMessage("Password is required")
     .isLength({ min: 8, max: 128 })
-    .withMessage("Password must be between 8 and 128 characters")
-    .isStrongPassword({
-      minLength: 8,
-      minLowercase: 1,
-      minUppercase: 1,
-      minNumbers: 1,
-      minSymbols: 1,
-    })
-    .withMessage(
-      "Password must contain at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character",
-    ),
+    .withMessage("Password must be between 8 and 128 characters"),
 ];

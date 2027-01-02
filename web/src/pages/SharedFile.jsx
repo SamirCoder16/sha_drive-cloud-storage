@@ -27,8 +27,8 @@ const SharedFile = () => {
     setIsLoading(true);
 
     try {
-      const data = await api.get("/api/shares");
-      setShares(data?.data?.share_links || []);
+      const response = await api.get("/api/shares");
+      setShares(response?.data?.data?.share_links || []);
     } catch (error) {
       toast.error("Failed to fetch shared links");
     } finally {

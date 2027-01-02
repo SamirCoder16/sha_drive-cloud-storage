@@ -5,10 +5,19 @@ import { initDB } from "./configs/db.connection.js";
 
 const PORT = process.env.PORT ?? 4000;
 
-// before starting the server, initialize the database
-initDB().then(() => {
+const startServer = async () => {
+  try {
+    await initDB();
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exitCode = 1;
+    return;
+  }
+
   const server = http.createServer(app);
   server.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
   });
-});
+};
+
+startServer();

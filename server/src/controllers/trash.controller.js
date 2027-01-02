@@ -28,8 +28,8 @@ export const getAllrashItems = async (req, res) => {
       success: true,
       message: "Trash items fetched successfully",
       data: {
-        files: trashFiles.rows,
-        folders: trashFolders.rows,
+        files: trashFiles,
+        folders: trashFolders,
       },
     });
   } catch (error) {

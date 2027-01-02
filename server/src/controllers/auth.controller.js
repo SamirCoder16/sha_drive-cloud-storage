@@ -31,12 +31,14 @@ export const registerUser = async (req, res) => {
     const { name, email, password } = req.body;
 
     const hashedPassword = await createHashPassword(password);
-    const storageLimit = Number(process.env.MAX_STORAGE_PER_USER) ?? 1073741824; // 1GB default limit
+    const storageLimit = Number(
+      process.env.MAX_STORAGE_PER_USER || 1073741824,
+    ); // 1GB default limit
 
     const [user] = await sql.query(
       `INSERT INTO users (name, email, password, storage_limit) VALUES ($1, $2, $3, $4)
       ON CONFLICT (email) DO NOTHING
-      RETURNING id, name, email, storage_limit, created_at, updated_at`,
+      RETURNING id, name, email, storage_used, storage_limit, created_at, updated_at`,
       [name, email, hashedPassword, storageLimit],
     );
 
@@ -89,7 +91,7 @@ export const loginUser = async (req, res) => {
     const { email, password } = req.body;
 
     const [user] = await sql.query(
-      `SELECT id, name, email, password, storage_limit FROM users WHERE email = $1`,
+      `SELECT id, name, email, password, storage_used, storage_limit FROM users WHERE email = $1`,
       [email],
     );
 
@@ -126,6 +128,7 @@ export const loginUser = async (req, res) => {
         id: user.id,
         name: user.name,
         email: user.email,
+        storage_used: user.storage_used,
         storage_limit: user.storage_limit,
       },
     });
@@ -155,7 +158,14 @@ export const logoutUser = async (_req, res) => {
       data: null,
       error: null,
     });
-  } catch (error) {}
+  } catch (error) {
+    console.error("Error in logoutUser:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to log out",
+      data: null,
+    });
+  }
 };
 
 // get user profile
@@ -163,7 +173,7 @@ export const getUserProfile = async (req, res) => {
   try {
     const userId = req.user.id;
     const [user] = await sql.query(
-      `SELECT id, name, email, storage_limit, created_at, updated_at FROM users WHERE id = $1`,
+      `SELECT id, name, email, storage_used, storage_limit, created_at, updated_at FROM users WHERE id = $1`,
       [userId],
     );
 
@@ -181,5 +191,12 @@ export const getUserProfile = async (req, res) => {
       data: user,
       error: null,
     });
-  } catch (error) {}
+  } catch (error) {
+    console.error("Error in getUserProfile:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch user profile",
+      data: null,
+    });
+  }
 };

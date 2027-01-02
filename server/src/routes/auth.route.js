@@ -27,6 +27,7 @@ authRoute.post("/login", loginLimiter, loginUserValidation, loginUser);
 
 // protected routes
 authRoute.post("/logout", authGuard, logoutUser);
+authRoute.get("/me", authGuard, getUserProfile);
 authRoute.get("/profile", authGuard, getUserProfile);
 
 export default authRoute;

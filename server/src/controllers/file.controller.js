@@ -1,39 +1,37 @@
+import { fileTypeFromBuffer } from "file-type";
 import sql from "../configs/db.connection.js";
 import path from "node:path";
 import crypto from "node:crypto";
-import { getSignedFileUrl, uploadToStorage } from "../utils/s3Helper.js";
+import {
+  getSignedFileUrl,
+  uploadToStorage,
+  validateStorageBucket,
+} from "../utils/s3Helper.js";
 import {
   adjustUserStorage,
   cleanupShareLinks,
   permanentDeleteFileRecord,
 } from "../services/storage.service.js";
-import fs from "fs";
-import { fileTypeFromFile } from "file-type";
-import fsp from "fs/promises";
 
 const SORT_MAP = {
   name_asc: "name ASC",
-  name_DESC: "name DESC",
+  name_desc: "name DESC",
   date_asc: "created_at ASC",
-  date_DESC: "created_at DESC",
+  date_desc: "created_at DESC",
   size_asc: "size ASC",
-  size_DESC: "size DESC",
+  size_desc: "size DESC",
 };
 
 // upload files
+
+// Upload files
 export const uploadFiles = async (req, res) => {
   const files = req.files || [];
-
-  // Helper to always clean up Multer temp files from disk
-  const cleanupTempFiles = async () => {
-    await Promise.all(
-      files.map((f) => (f.path ? fsp.unlink(f.path).catch(() => {}) : null)),
-    );
-  };
 
   try {
     const userId = req.user.id;
 
+    // 1. Validate uploaded files
     if (files.length === 0) {
       return res.status(400).json({
         success: false,
@@ -42,13 +40,16 @@ export const uploadFiles = async (req, res) => {
       });
     }
 
+    validateStorageBucket();
+
+    // 2. Validate target folder
     const folderId = req.body.folder_id || req.folder?.folderID;
     let targetFolderId = null;
 
-    // 1. Validate folder ONLY if uploading to a non-root folder
     if (folderId && folderId !== "root") {
       const [folder] = await sql.query(
-        `SELECT id FROM folders WHERE id = $1 AND owner_id = $2 AND is_trashed = $3`,
+        `SELECT id FROM folders
+         WHERE id = $1 AND owner_id = $2 AND is_trashed = $3`,
         [folderId, userId, false],
       );
 
@@ -63,45 +64,78 @@ export const uploadFiles = async (req, res) => {
       targetFolderId = folder.id;
     }
 
-    // 2. Check storage quota (runs for BOTH root and nested folders)
-    const totalNewBytes = files.reduce((acc, file) => acc + file.size, 0);
+    // 3. Fetch user storage information
+    const [user] = await sql.query(
+      `SELECT storage_used, storage_limit
+       FROM users WHERE id = $1`,
+      [userId],
+    );
 
-    if (
-      Number(req.user.storage_used) + totalNewBytes >
-      Number(req.user.storage_limit)
-    ) {
-      const limitGb = (
-        Number(req.user.storage_limit) /
-        (1024 * 1024 * 1024)
-      ).toFixed(1);
-
-      return res.status(400).json({
+    if (!user) {
+      return res.status(404).json({
         success: false,
-        message: `Storage limit exceeded. You have reached your storage limit of ${limitGb} GB.`,
+        message: "User not found",
         data: null,
       });
     }
 
-    // 3. Stream from disk to S3 and record in Neon Postgres in parallel
-    const createdFiles = await Promise.all(
+    // 4. Check storage quota
+    const totalNewBytes = files.reduce((total, file) => total + file.size, 0);
+
+    if (
+      Number(user.storage_used) + totalNewBytes >
+      Number(user.storage_limit)
+    ) {
+      const limitGb = (Number(user.storage_limit) / 1024 ** 3).toFixed(1);
+
+      return res.status(400).json({
+        success: false,
+        message: `Storage limit exceeded. Your storage limit is ${limitGb} GB.`,
+        data: null,
+      });
+    }
+
+    // 5. Upload files and save metadata
+    const uploadResults = await Promise.allSettled(
       files.map(async (multerFile) => {
+        if (!Buffer.isBuffer(multerFile.buffer)) {
+          throw new Error("Uploaded file buffer is missing");
+        }
+
         const fileExt = path.extname(multerFile.originalname);
+
         const randomString = crypto.randomBytes(8).toString("hex");
+
         const s3Key = `user/${userId}/${Date.now()}_${randomString}${fileExt}`;
 
-        // Detect real binary MIME type (falls back to multerFile.mimetype for text/code)
-        const detected = await fileTypeFromFile(multerFile.path);
+        // Detect actual MIME type from file buffer
+        const detected = await fileTypeFromBuffer(multerFile.buffer);
+
         const realMimeType =
           detected?.mime || multerFile.mimetype || "application/octet-stream";
 
-        // Stream from disk instead of multerFile.buffer
-        const fileStream = fs.createReadStream(multerFile.path); // data into chunks from disk instead of ram buffer
-        await uploadToStorage(fileStream, s3Key, realMimeType, multerFile.size);
+        // Upload Buffer to Neon Object Storage
+        await uploadToStorage(
+          multerFile.buffer,
+          s3Key,
+          realMimeType,
+          multerFile.buffer.length,
+        );
 
+        // Save file metadata in PostgreSQL
         const [row] = await sql.query(
           `
-            INSERT INTO files (name, original_name, mime_type, size, s3_key, folder_id, owner_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+            INSERT INTO files (
+              name,
+              original_name,
+              mime_type,
+              size,
+              s3_key,
+              folder_id,
+              owner_id
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING *
           `,
           [
             multerFile.originalname,
@@ -118,8 +152,21 @@ export const uploadFiles = async (req, res) => {
       }),
     );
 
+    // 6. Check failed uploads
+    const failedUpload = uploadResults.find(
+      (result) => result.status === "rejected",
+    );
+
+    if (failedUpload) {
+      throw failedUpload.reason;
+    }
+
+    const createdFiles = uploadResults.map((result) => result.value);
+
+    // 7. Update user's storage usage
     const updatedStorage = await adjustUserStorage(userId, totalNewBytes);
 
+    // 8. Send response
     return res.status(201).json({
       success: true,
       message: "Files uploaded successfully",
@@ -129,15 +176,19 @@ export const uploadFiles = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Upload error:", error);
+    if (error.code === "STORAGE_CONFIG_ERROR") {
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+        data: null,
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Error uploading files",
       data: null,
     });
-  } finally {
-    // Always remove temp files from disk on success OR early return/error
-    await cleanupTempFiles();
   }
 };
 
@@ -161,27 +212,32 @@ export const getFiles = async (req, res) => {
 
     const targetFolder = folder_id ?? folder;
     const targetFolderId =
-      targetFolder || targetFolder === "null" || targetFolder === "root"
-        ? null
-        : targetFolder;
-
-    const isSearch = Boolean(search.trim());
-    const pattern = `%${search.trim()}%`;
+      targetFolder && targetFolder !== "null" && targetFolder !== "root"
+        ? targetFolder
+        : null;
+    const searchTerm = typeof search === "string" ? search.trim() : "";
+    const isSearch = searchTerm.length > 0;
+    const pattern = `%${searchTerm}%`;
 
     const [rows, countRows] = await Promise.all([
-      sql.query(`
+      sql.query(
+        `
           SELECT * FROM files
-          WHERE owner_id = ${req.user.id} AND is_trashed = false
-          AND (${isSearch}::boolean = true AND name ILIKE ${pattern} OR ${isSearch}::boolean = false AND folder_id IS NOT DISTINCT FROM ${targetFolderId})
+          WHERE owner_id = $1 AND is_trashed = false
+          AND (($2::boolean = true AND name ILIKE $3) OR ($2::boolean = false AND folder_id IS NOT DISTINCT FROM $4))
           ORDER BY ${orderBy}
-          LIMIT ${limitNum} OFFSET ${offset}
-        `),
-
-      sql.quer(`
+          LIMIT $5 OFFSET $6
+        `,
+        [req.user.id, isSearch, pattern, targetFolderId, limitNum, offset],
+      ),
+      sql.query(
+        `
           SELECT count(*)::int AS total FROM files
-          WHERE owner_id = ${req.user.id} AND is_trashed = false
-          AND (${isSearch}::boolean = true AND name ILIKE ${pattern} OR ${isSearch}::boolean = false AND folder_id IS NOT DISTINCT FROM ${targetFolderId})
-        `),
+          WHERE owner_id = $1 AND is_trashed = false
+          AND (($2::boolean = true AND name ILIKE $3) OR ($2::boolean = false AND folder_id IS NOT DISTINCT FROM $4))
+        `,
+        [req.user.id, isSearch, pattern, targetFolderId],
+      ),
     ]);
 
     const totalFiles = countRows[0]?.total || 0;
@@ -219,9 +275,12 @@ export const getFilePreviewUrl = async (req, res) => {
       });
     }
 
-    const [file] = await sql.query(`
-        SELECT * FROM files WHERE id = ${fileId} AND owner_id = ${userId}
-      `);
+    const [file] = await sql.query(
+      `
+        SELECT * FROM files WHERE id = $1 AND owner_id = $2
+      `,
+      [fileId, userId],
+    );
 
     if (!file) {
       return res.status(404).json({
@@ -241,6 +300,7 @@ export const getFilePreviewUrl = async (req, res) => {
       },
     });
   } catch (error) {
+    console.log(error);
     res.status(500).json({
       success: false,
       message: "Error generating file preview URL",
@@ -360,7 +420,7 @@ export const softDeleteFile = async (req, res) => {
     const [file] = await sql.query(
       `
         UPDATE files SET is_trashed = $1, updated_at = NOW()
-        WHERE id = $2, AND owner_id = $3 AND is_trashed = $4 RETURNING *
+        WHERE id = $2 AND owner_id = $3 AND is_trashed = $4 RETURNING *
       `,
       [true, fileId, userId, false],
     );
@@ -373,7 +433,7 @@ export const softDeleteFile = async (req, res) => {
       });
     }
 
-    await cleanupShareLinks([file.id, []]);
+    await cleanupShareLinks([file.id], []);
 
     res.status(200).json({
       success: true,
@@ -383,6 +443,8 @@ export const softDeleteFile = async (req, res) => {
       },
     });
   } catch (error) {
+    console.log(error);
+
     res.status(500).json({
       succes: false,
       message: "Internal Server Error",
@@ -437,7 +499,7 @@ export const permanentDeleteFile = async (req, res) => {
 
     const [file] = await sql.query(
       `
-        SELECT id, size FROM files WHERE id = $1 AND owner_id = $2
+        SELECT id, size, s3_key FROM files WHERE id = $1 AND owner_id = $2
       `,
       [fileId, userId],
     );

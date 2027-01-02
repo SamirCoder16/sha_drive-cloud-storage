@@ -53,22 +53,25 @@ export const createShareLink = async (req, res) => {
 
     if (
       existing &&
-      existing.expire_at &&
-      new Date() > new Date(existing.expire_at)
+      existing.expires_at &&
+      new Date() > new Date(existing.expires_at)
     ) {
       await sql.query(
         `
           DELETE FROM share_links WHERE id = $1
         `,
-        [existing.is],
+        [existing.id],
       );
     } else if (existing) {
       return res.status(200).json({
         success: true,
         message: "Share link already exists.",
         data: {
-          shareLink: existing.link,
-          expiresAt: existing.expire_at,
+          shareLink: {
+            id: existing.id,
+            token: existing.token,
+          },
+          expiresAt: existing.expires_at,
           permission: existing.permission,
         },
       });
@@ -77,8 +80,9 @@ export const createShareLink = async (req, res) => {
     const token = crypto.randomBytes(16).toString("hex");
     const [sharelink] = await sql.query(
       `
-        INSERT INTO share_links (token , resource_type, resource_is, owner_id, permission, expires_at)
+        INSERT INTO share_links (token, resource_type, resource_id, owner_id, permission, expires_at)
         VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING *
       `,
       [token, resourceType, resourceId, userId, permission, targetExpiresAt],
     );
@@ -155,7 +159,6 @@ ORDER BY sl.created_at DESC
 // access share item by token
 export const accessShareLink = async (req, res) => {
   try {
-    const userId = req.user.id;
     const { token } = req.params;
     const [shareLink] = await sql.query(
       `
@@ -164,7 +167,7 @@ export const accessShareLink = async (req, res) => {
       [token],
     );
 
-    if (!token) {
+    if (!shareLink) {
       return res.status(404).json({
         success: false,
         message: "Share link not found.",
@@ -271,12 +274,12 @@ export const accessShareLink = async (req, res) => {
       ),
     ]);
 
-    const filesWithUrls = await Promise.all([
+    const filesWithUrls = await Promise.all(
       files.map(async (f) => ({
         ...f,
         url: await getSignedFileUrl(f.s3_key),
       })),
-    ]);
+    );
 
     return res.status(200).json({
       success: true,
@@ -285,7 +288,7 @@ export const accessShareLink = async (req, res) => {
         resource_type: "folder",
         folder,
         subfolders,
-        file: filesWithUrls,
+        files: filesWithUrls,
         permission: shareLink.permission,
         owner,
       },
