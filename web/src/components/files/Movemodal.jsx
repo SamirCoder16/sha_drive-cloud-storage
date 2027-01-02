@@ -4,6 +4,7 @@ import { Modal } from "../ui/Modal";
 import { HardDriveIcon, LucideFolder } from "lucide-react";
 import { Button } from "../ui/Button";
 import api from "../../config/api";
+import toast from "react-hot-toast";
 
 const Movemodal = ({ items, onClose, isOpen }) => {
   const [availableFolders, setavailableFolders] = useState([]);
@@ -16,13 +17,24 @@ const Movemodal = ({ items, onClose, isOpen }) => {
   useEffect(() => {
     if (!isOpen) return;
     // Fetch all the top level foldrs which user owns
-    api.get("/api/folders").then((data) => {
-      // exclude self if item is a folder
-      const filtered = data?.data?.folders.filter(
-        (f) => items?.item_type !== "folder" || f.id !== items.id,
-      );
-      setavailableFolders(filtered);
-    });
+    api
+      .get("/api/folders")
+      .then((response) => {
+        const folders = response?.data?.data?.folders || [];
+        setavailableFolders(
+          folders.filter(
+            (folder) =>
+              (items?.type !== "folder" &&
+                items?.item_type !== "folder") ||
+              folder.id !== items.id,
+          ),
+        );
+      })
+      .catch((error) => {
+        toast.error(
+          error.response?.data?.message || "Failed to load destination folders",
+        );
+      });
 
     // cleanup function to reset state when modal closes
     return () => {

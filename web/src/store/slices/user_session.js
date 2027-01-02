@@ -1,6 +1,15 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import api from "../../config/api.js";
 
+const getErrorMessage = (error, fallback) => {
+  const response = error.response?.data;
+  return (
+    response?.error?.[0]?.msg ||
+    response?.message ||
+    (error.response ? fallback : `Unable to reach the server: ${error.message}`)
+  );
+};
+
 const initialState = {
   user: null,
   isAuthenticated: false,
@@ -16,11 +25,9 @@ export const loginUser = createAsyncThunk(
     // rejectWithValue is used to return a custom error message when the async thunk fails either it will return the error message from the server or a default error message.
     try {
       const { data } = await api.post("/api/auth/login", { email, password });
-      return data.user;
+      return data.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.error || "Invalid email or password",
-      );
+      return rejectWithValue(getErrorMessage(error, "Invalid email or password"));
     }
   },
 );
@@ -35,11 +42,9 @@ export const registerUser = createAsyncThunk(
         password,
       });
 
-      return data.user;
+      return data.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.error || "Failed to register user",
-      );
+      return rejectWithValue(getErrorMessage(error, "Failed to register user"));
     }
   },
 );
@@ -49,11 +54,9 @@ export const getCurrentUser = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const { data } = await api.get("/api/auth/me");
-      return data.user;
+      return data.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.error || "Failed to get current user",
-      );
+      return rejectWithValue(getErrorMessage(error, "Failed to get current user"));
     }
   },
 );
@@ -62,11 +65,9 @@ export const logoutUser = createAsyncThunk(
   "userSession/logoutUser",
   async (_, { rejectWithValue }) => {
     try {
-      return await api.post("/api/auth/logout");
+      await api.post("/api/auth/logout");
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.error || "Failed to logout user",
-      );
+      return rejectWithValue(getErrorMessage(error, "Failed to logout user"));
     }
   },
 );
@@ -94,6 +95,7 @@ const userSessionSlice = createSlice({
       state.loading = false;
       state.user = action.payload;
       state.isAuthenticated = true;
+      state.authInitialized = true;
     });
 
     // LOGIN FAILED
@@ -112,6 +114,7 @@ const userSessionSlice = createSlice({
       state.loading = false;
       state.user = action.payload;
       state.isAuthenticated = true;
+      state.authInitialized = true;
     });
 
     // REGISTER FAILED
@@ -131,6 +134,7 @@ const userSessionSlice = createSlice({
       state.loading = false;
       state.user = null;
       state.isAuthenticated = false;
+      state.authInitialized = true;
     });
 
     // LOGOUT FAILED

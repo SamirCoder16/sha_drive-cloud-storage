@@ -29,10 +29,9 @@ export function useDrive() {
       if (afterSuccess) {
         await afterSuccess(res);
       }
-
       return true;
     } catch (error) {
-      toast.error(error.response?.data?.error || errorMsg);
+      toast.error(error.response?.data?.message || errorMsg);
       return false;
     }
   };
@@ -49,8 +48,10 @@ export function useDrive() {
       0,
     ); // This will calculate the total size of all files in bytes
     const step = 92 / Math.max(12, totalSize / 409715.2);
+    let progress = 0;
     const interval = setInterval(() => {
-      setUploadState((p) => (p >= 92 ? p : Math.min(92, p + step)));
+      progress = Math.min(92, progress + step);
+      dispatch(setUploadState(progress));
     }, 100);
 
     const formData = new FormData();
@@ -68,12 +69,14 @@ export function useDrive() {
       clearInterval(interval);
       dispatch(setUploadState(100));
       await new Promise((r) => setTimeout(r, 300)); // Wait for 300ms to show the progress bar at 100%
-      toast.success(`${data?.files.length} file(s) uploaded successfully!`);
+      toast.success(
+        `${data?.data?.files?.length || 0} file(s) uploaded successfully!`,
+      );
       dispatch(fetchDriveContent(folder_id));
       dispatch(getCurrentUser()); // Update user storage usage after upload
     } catch (error) {
       clearInterval(interval);
-      toast.error(error?.response?.data?.error || "File upload failed");
+      toast.error(error?.response?.data?.message || "File upload failed");
     } finally {
       clearInterval(interval);
       dispatch(setIsUploading(false));
@@ -104,9 +107,10 @@ export function useDrive() {
     const id = item.id || item;
 
     await runAction(
-      api.patch(`/api/${endPoint}/${id}/rename`, {
-        name: newName,
-      }),
+      () =>
+        api.patch(`/api/${endPoint}/${id}/rename`, {
+          name: newName,
+        }),
       `${isFolder ? "Folder" : "File"} renamed!`,
       `Error renaming ${isFolder ? "folder" : "file"}`,
       () => dispatch(fetchDriveContent(currentFolderId)),
@@ -118,12 +122,12 @@ export function useDrive() {
     const isFolder = isFolderItem(items);
     const endpoints = isFolder ? "folders" : "files";
     const payload = isFolder
-      ? { target_parent: targetFolderId }
+      ? { parent_id: targetFolderId }
       : { target_folder: targetFolderId };
 
     const id = items.id || items;
     return runAction(
-      api.patch(`/api/${endpoints}/${id}/move`, payload),
+      () => api.patch(`/api/${endpoints}/${id}/move`, payload),
       `${isFolder ? "Folder" : "File"} moved!`,
       `Error moving ${isFolder ? "folder" : "file"}`,
       () => dispatch(fetchDriveContent(currentFolderId)),
@@ -137,7 +141,7 @@ export function useDrive() {
     const id = item.id || item;
 
     return runAction(
-      api.delete(`/api/${endpoints}/${id}`),
+      () => api.delete(`/api/${endpoints}/${id}`),
       `${isFolder ? "Folder" : "File"} move to trash!`,
       `Error deleting ${isFolder ? "folder" : "file"}`,
       () => dispatch(fetchDriveContent(currentFolderId)),
@@ -150,7 +154,7 @@ export function useDrive() {
     const id = item?.id || item;
 
     return runAction(
-      api.post(`/api/${endpoints}/${id}/restore`),
+      () => api.post(`/api/${endpoints}/${id}/restore`),
       `${isFolderItem(item) ? "Folder" : "File"} restored!`,
       `Error restoring ${isFolderItem(item) ? "folder" : "file"}`,
       () => dispatch(fetchDriveContent(currentFolderId)),
@@ -163,7 +167,7 @@ export function useDrive() {
     const id = item?.id || item;
 
     return runAction(
-      api.delete(`/api/${endpoints}/${id}/permanent`),
+      () => api.delete(`/api/${endpoints}/${id}/permanent`),
       `${isFolderItem(item) ? "Folder" : "File"} permanently deleted!`,
       `Error permanently deleting ${isFolderItem(item) ? "folder" : "file"}`,
       () => dispatch(fetchDriveContent(currentFolderId)),

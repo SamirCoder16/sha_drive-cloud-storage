@@ -107,7 +107,7 @@ export const getSubfolders = async (req, res) => {
     const parentId = !parent || parent === "null" ? null : parent;
     const userId = req.user.id;
 
-    const [folders] = await sql.query(
+    const folders = await sql.query(
       `
         SELECT * FROM folders
         WHERE owner_id = $1 AND
@@ -121,7 +121,7 @@ export const getSubfolders = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Subfolders retrieved successfully",
-      data: folders,
+      data: { folders },
     });
   } catch (error) {
     console.log(error);
@@ -243,6 +243,7 @@ export const renameFolder = async (req, res) => {
       data: folder,
     });
   } catch (error) {
+    console.error("Error renaming folder:", error);
     res.status(500).json({
       success: false,
       message: "Internal server error",
@@ -322,10 +323,13 @@ export const moveFolder = async (req, res) => {
     );
 
     // Update all decendents' paths
-    const decendents = await sql.query(`
-        SELECT id , path FROM folders
-        WHERE ${folderId} = ANY(path::text[]) AND owner_id = ${userId}
-        `);
+    const decendents = await sql.query(
+      `
+        SELECT id, path FROM folders
+        WHERE $1::uuid = ANY(path) AND owner_id = $2
+      `,
+      [folderId, userId],
+    );
 
     if (decendents.length > 0) {
       await Promise.all(
@@ -334,9 +338,13 @@ export const moveFolder = async (req, res) => {
           const subPath =
             folderIndex != -1 ? desc.path.slice(folderIndex + 1) : [];
           const updatedPath = [...newPath, folderId, ...subPath];
-          return sql.query(`
-                  UPDATE folders SET path = ${updatedPath}, updated_at = NOW()
-                  WHERE id = ${desc.id}`);
+          return sql.query(
+            `
+              UPDATE folders SET path = $1, updated_at = NOW()
+              WHERE id = $2
+            `,
+            [updatedPath, desc.id],
+          );
         }),
       );
     }
@@ -355,6 +363,7 @@ export const moveFolder = async (req, res) => {
       data: updated,
     });
   } catch (error) {
+    console.log(error);
     res.status(500).json({
       success: false,
       message: "Internal server error",
@@ -366,7 +375,7 @@ export const moveFolder = async (req, res) => {
 // soft delete folder (move to trash) controller
 export const softDeleteFolder = async (req, res) => {
   try {
-    const { folderId } = req.params;
+    const folderId = req.params.id || req.params.folderId;
     const userId = req.user.id;
 
     const [folder] = await sql.query(
@@ -393,6 +402,7 @@ export const softDeleteFolder = async (req, res) => {
       data: null,
     });
   } catch (error) {
+    console.error("Error moving folder to trash:", error);
     res.status(500).json({
       success: false,
       message: "Internal server error",
@@ -404,7 +414,7 @@ export const softDeleteFolder = async (req, res) => {
 // restore folder from trash controller
 export const restoreFolder = async (req, res) => {
   try {
-    const { folderId } = req.params;
+    const folderId = req.params.id || req.params.folderId;
     const userId = req.user.id;
 
     const [folder] = await sql.query(
@@ -441,7 +451,7 @@ export const restoreFolder = async (req, res) => {
 // permanently delete folder & nested content controller
 export const permanentlyDeleteFolder = async (req, res) => {
   try {
-    const { folderId } = req.params;
+    const folderId = req.params.id || req.params.folderId;
     const userId = req.user.id;
 
     const [folder] = await sql.query(

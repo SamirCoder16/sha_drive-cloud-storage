@@ -24,8 +24,7 @@ const SharedWithMe = () => {
     api
       .get(`/api/shares/access/${token}`)
       .then((res) => {
-        console.log(res.data);
-        setData(res.data);
+        setData(res.data.data);
       })
       .catch((err) => {
         setError(err.response?.data?.message || "Failed to fetch shared file");

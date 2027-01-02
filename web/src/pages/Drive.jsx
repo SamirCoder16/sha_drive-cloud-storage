@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { toast } from "react-hot-toast";
 import Breadcrumbs from "../components/layout/Breadcrumbs";
 import Filegrid from "../components/files/Filegrid";
@@ -21,6 +22,7 @@ const Drive = () => {
 
   const { folderId } = useParams();
   const dispatch = useDispatch();
+  const { searchQuery, sortBy } = useSelector((state) => state.driveSlice);
 
   const [previewFile, setpreviewFile] = useState(null);
   const [shareItem, setshareItem] = useState(null);
@@ -32,8 +34,12 @@ const Drive = () => {
     // this useEffect run when component mounts or when dependencies change
     const id = folderId || null;
     dispatch(setCurrentFolderId(id));
-    dispatch(fetchDriveContent(id));
-  }, [folderId, fetchDriveContent, setCurrentFolderId]);
+    dispatch(
+      fetchDriveContent({ folderId: id, search: searchQuery, sort: sortBy }),
+    )
+      .unwrap()
+      .catch((error) => toast.error(error));
+  }, [folderId, searchQuery, sortBy, dispatch]);
 
   const handleDeleteItem = async () => {
     if (!deleteItem) return;

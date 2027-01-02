@@ -6,7 +6,7 @@ const ROOT_BREADCRUMB = [{ id: null, name: "Drive" }];
 const initialState = {
   // upload global state
   isUploading: false,
-  uploadstate: 0,
+  uploadState: 0,
 
   // drive view state
   currentFolderId: null,
@@ -28,11 +28,16 @@ export const fetchDriveContent = createAsyncThunk(
     try {
       const options =
         typeof arg === "object" && arg !== null ? arg : { folderId: arg };
-      const { folderId = null, search = "", sort = "name_asc" } = options;
-      const { isAuthenticated } = getState().userSession;
+      const { folderId = null } = options;
+      const state = getState();
+      const { isAuthenticated } = state.userSession;
       if (!isAuthenticated) {
         return rejectWithValue("User is not authenticated");
       }
+      const {
+        search = state.driveSlice.searchQuery,
+        sort = state.driveSlice.sortBy,
+      } = options;
 
       const parentParam = folderId || "null";
       const [folderRes, filesRes, detailRes] = await Promise.all([
@@ -48,13 +53,16 @@ export const fetchDriveContent = createAsyncThunk(
       ]);
 
       return {
-        folders: folderRes?.data?.folders,
-        files: filesRes?.data?.files,
+        folders: folderRes?.data?.data?.folders || [],
+        files: filesRes?.data?.data?.files || [],
         breadCrumbs: detailRes?.data?.breadcrumbs || ROOT_BREADCRUMB,
       };
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.error || "Error loading Drive contents",
+        error.response?.data?.message ||
+          (error.response
+            ? "Error loading Drive contents"
+            : `Unable to reach the server: ${error.message}`),
       );
     }
   },
@@ -78,7 +86,7 @@ export const driveSlice = createSlice({
       state.isUploading = action.payload;
     },
     setUploadState: (state, action) => {
-      state.uploadstate = action.payload;
+      state.uploadState = action.payload;
     },
     resetDrive: (state, action) => {
       Object.assign(state, initialState); // this will reset the state to initialState
@@ -95,7 +103,7 @@ export const driveSlice = createSlice({
         state.isDriveLoading = false;
         state.folders = action.payload.folders;
         state.files = action.payload.files;
-        state.breadCrumbs = action?.payload?.breadCrumbs;
+        state.breadCrumbs = action.payload.breadCrumbs;
       })
       .addCase(fetchDriveContent.rejected, (state, action) => {
         state.isDriveLoading = false;

@@ -12,11 +12,16 @@ import shareLinksRoute from "./routes/share.links.route.js";
 
 const app = express();
 
-// set cors headers
+const corsOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || "*",
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    origin: corsOrigins,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
   }),
 );
 
@@ -38,7 +43,9 @@ app.get("/health", (req, res) => {
 
 // business routes
 app.use("/api/auth", authRoute);
+app.use("/api/folders", folderRoute);
 app.use("/api/folder", folderRoute);
+app.use("/api/files", fileRouter);
 app.use("/api/file", fileRouter);
 app.use("/api/trash", trashRoute);
 app.use("/api/shares", shareLinksRoute);
